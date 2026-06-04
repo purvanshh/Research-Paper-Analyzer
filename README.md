@@ -6,6 +6,12 @@ Research Paper Analyzer is an AI-powered agentic workflow built using n8n that a
 
 This project demonstrates how multiple AI agents can collaborate with deterministic workflow logic to solve a real-world research and learning problem.
 
+## Demo Video
+
+[![Research Paper Analyzer Agentic Workflow](https://cdn.loom.com/sessions/thumbnails/ec9dde2bfa4a43298268b4a81d3fd722-c65eef769cc8bdc4.gif)](https://www.loom.com/share/ec9dde2bfa4a43298268b4a81d3fd722)
+
+*Click the image above to watch the walkthrough of the n8n agentic workflow.*
+
 ---
 
 # Problem Statement
