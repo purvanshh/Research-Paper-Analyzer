@@ -1,0 +1,586 @@
+{
+  "name": "Research Paper Analyzer - Phase 1",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Research Paper Analysis",
+        "formDescription": "Upload a research paper PDF for AI-powered analysis",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Research Paper PDF",
+              "fieldType": "file",
+              "fieldName": "paper",
+              "multipleFiles": false,
+              "acceptFileTypes": ".pdf",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "respondWithOptions": {
+            "values": {
+              "formSubmittedText": "Your paper is being analyzed. Results will be emailed to you shortly."
+            }
+          }
+        }
+      },
+      "id": "c3b58efc-7190-4686-83e9-2538fe0496ae",
+      "name": "Upload Research Paper",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.5,
+      "position": [
+        240,
+        560
+      ],
+      "webhookId": "7099a88a-f0c6-4826-a3e3-6408bfe9fe65"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "paper",
+        "options": {
+          "joinPages": true
+        }
+      },
+      "id": "c8499af0-9434-49b2-a81d-7447eef32612",
+      "name": "Extract PDF Text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        464,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze this research paper and classify it.\n\nPaper text:\n{{ $json.text }}\n\nReturn ONLY raw JSON.\nDo NOT wrap the response in markdown.\nDo NOT use code blocks.\nDo NOT add explanations.\n\nExample:\n{\n  \"title\":\"...\"\n}\n\nRequired structure:\n{\n  \"title\": \"paper title\",\n  \"domain\": \"research domain (e.g., Computer Vision, NLP, Robotics)\",\n  \"difficulty\": \"Beginner/Intermediate/Advanced\",\n  \"paper_type\": \"Research/Survey/Tutorial\"\n}",
+        "options": {
+          "systemMessage": "You are a research paper classifier. Analyze papers and return structured classification data in JSON format only. Do not include any explanatory text."
+        }
+      },
+      "id": "417e7b17-a59e-496b-9bc5-3916adda876a",
+      "name": "Classifier Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        912,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {
+          "maxTokens": 1000,
+          "temperature": 0.3
+        }
+      },
+      "id": "b1262f90-de89-4de1-b5ca-e24e89331de9",
+      "name": "OpenAI GPT-5",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        992,
+        528
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "a6FVIs9kB1I8Ozd9",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Summarize this research paper in detail.\n\nPaper text:\n{{ $(\"Extract PDF Text\").item.json.text }}\n\nReturn ONLY raw JSON.\nDo NOT wrap the response in markdown.\nDo NOT use code blocks.\nDo NOT add explanations.\n\nExample:\n{\n  \"objective\":\"...\"\n}\n\nRequired structure:\n{\n  \"objective\": \"main research objective\",\n  \"methodology\": \"research methods used\",\n  \"dataset\": \"datasets used\",\n  \"results\": \"key results and findings\",\n  \"limitations\": \"limitations of the work\"\n}",
+        "options": {
+          "systemMessage": "You are a research summarizer. Extract key information from papers and return structured summaries in JSON format only. Do not include any explanatory text."
+        }
+      },
+      "id": "40333f86-3b08-49b5-a358-e3999e8c2842",
+      "name": "Summary Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1264,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Review this paper summary for quality and completeness.\n\nSummary:\n{{ $(\"Summary Agent\").item.json.output }}\n\nReturn ONLY raw JSON.\nDo NOT wrap the response in markdown.\nDo NOT use code blocks.\nDo NOT add explanations.\n\nExample:\n{\n  \"confidence\":85\n}\n\nRequired structure:\n{\n  \"confidence\": 85,\n  \"issues\": [\"list any issues found, or empty array if none\"]\n}",
+        "options": {
+          "systemMessage": "You are a quality verifier. Review summaries and rate confidence from 0-100. Return JSON format only. Do not include any explanatory text."
+        }
+      },
+      "id": "16657e7d-34f1-4b46-b7a3-14b6f5fc059f",
+      "name": "Verifier Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1616,
+        416
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Identify research gaps and future work opportunities from this paper.\n\nPaper text:\n{{ $(\"Extract PDF Text\").item.json.text }}\n\nSummary:\n{{ $(\"Summary Agent\").item.json.output }}\n\nReturn ONLY raw JSON.\nDo NOT wrap the response in markdown.\nDo NOT use code blocks.\nDo NOT add explanations.\n\nExample:\n{\n  \"gaps\":[\"...\"]\n}\n\nRequired structure:\n{\n  \"gaps\": [\n    \"research gap 1\",\n    \"research gap 2\",\n    \"research gap 3\"\n  ]\n}",
+        "options": {
+          "systemMessage": "You are a research gap analyzer. Identify 3 specific research gaps or future work opportunities. Return JSON format only. Do not include any explanatory text."
+        }
+      },
+      "id": "6edd4ea2-54d0-4653-8c91-d247dc68b34c",
+      "name": "Gap Finder Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        2192,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Create a 4-week learning roadmap for someone wanting to understand this paper. Paper classification: {{ $(\"Classifier Agent\").item.json.output }} Paper summary: {{ $(\"Summary Agent\").item.json.output }} Return ONLY raw JSON. Do NOT wrap the response in markdown. Do NOT use code blocks. Do NOT add explanations. Example: { \"week1\":\"...\" } Required structure: { \"week1\": \"week 1 learning goals and topics\", \"week2\": \"week 2 learning goals and topics\", \"week3\": \"week 3 learning goals and topics\", \"week4\": \"week 4 learning goals and topics\" }",
+        "options": {
+          "systemMessage": "You are a learning roadmap creator. Design progressive 4-week learning plans. Return JSON format only. Do not include any explanatory text."
+        }
+      },
+      "id": "1ca0c305-0346-448c-ba38-a5656008ff93",
+      "name": "Roadmap Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        2544,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1stsO_5MMjKz5FXtCjnTPV3qjBgJPkONL_8BOoVPsiis",
+          "mode": "list",
+          "cachedResultName": "Research Assistant Results",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1stsO_5MMjKz5FXtCjnTPV3qjBgJPkONL_8BOoVPsiis/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1stsO_5MMjKz5FXtCjnTPV3qjBgJPkONL_8BOoVPsiis/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Timestamp": "={{ $now.toISO() }}",
+            "Title": "={{ JSON.parse($(\"Classifier Agent\").item.json.output).title }}",
+            "Domain": "={{ JSON.parse($(\"Classifier Agent\").item.json.output).domain }}",
+            "Difficulty": "={{ JSON.parse($(\"Classifier Agent\").item.json.output).difficulty }}",
+            "Summary": "={{ JSON.parse($(\"Summary Agent\").item.json.output).objective }}",
+            "Findings": "={{ JSON.parse($(\"Summary Agent\").item.json.output).results }}",
+            "ResearchGaps": "={{ JSON.parse($(\"Gap Finder Agent\").item.json.output).gaps.join(\"; \") }}",
+            "Roadmap": "={{ \"Week 1: \" + JSON.parse($(\"Roadmap Agent\").item.json.output).week1 + \" | Week 2: \" + JSON.parse($(\"Roadmap Agent\").item.json.output).week2 + \" | Week 3: \" + JSON.parse($(\"Roadmap Agent\").item.json.output).week3 + \" | Week 4: \" + JSON.parse($(\"Roadmap Agent\").item.json.output).week4 }}",
+            "Confidence": "={{ JSON.parse($(\"Verifier Agent\").item.json.output).confidence }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Timestamp",
+              "displayName": "Timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Title",
+              "displayName": "Title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Domain",
+              "displayName": "Domain",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Difficulty",
+              "displayName": "Difficulty",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Findings",
+              "displayName": "Findings",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ResearchGaps",
+              "displayName": "ResearchGaps",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Roadmap",
+              "displayName": "Roadmap",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Confidence",
+              "displayName": "Confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "62435110-8ef6-425c-b9c3-1eaf0d856ca9",
+      "name": "Store in Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2896,
+        320
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "djTzjKalkZd3oarz",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "purvansh.23bcs10169@sst.scaler.com",
+        "subject": "=Research Paper Analysis Complete: {{ JSON.parse($(\"Classifier Agent\").item.json.output).title }}",
+        "message": "=<h2>Research Paper Analysis Complete</h2><h3>Paper Details</h3><p><strong>Title:</strong> {{ JSON.parse($(\"Classifier Agent\").item.json.output).title }}</p><p><strong>Domain:</strong> {{ JSON.parse($(\"Classifier Agent\").item.json.output).domain }}</p><p><strong>Difficulty:</strong> {{ JSON.parse($(\"Classifier Agent\").item.json.output).difficulty }}</p><p><strong>Confidence Score:</strong> {{ JSON.parse($(\"Verifier Agent\").item.json.output).confidence }}%</p><h3>Summary</h3><p><strong>Objective:</strong> {{ JSON.parse($(\"Summary Agent\").item.json.output).objective }}</p><p><strong>Methodology:</strong> {{ JSON.parse($(\"Summary Agent\").item.json.output).methodology }}</p><p><strong>Results:</strong> {{ JSON.parse($(\"Summary Agent\").item.json.output).results }}</p><h3>Research Gaps</h3><ul><li>{{ JSON.parse($(\"Gap Finder Agent\").item.json.output).gaps[0] }}</li><li>{{ JSON.parse($(\"Gap Finder Agent\").item.json.output).gaps[1] }}</li><li>{{ JSON.parse($(\"Gap Finder Agent\").item.json.output).gaps[2] }}</li></ul><h3>4-Week Learning Roadmap</h3><p><strong>Week 1:</strong> {{ JSON.parse($(\"Roadmap Agent\").item.json.output).week1 }}</p><p><strong>Week 2:</strong> {{ JSON.parse($(\"Roadmap Agent\").item.json.output).week2 }}</p><p><strong>Week 3:</strong> {{ JSON.parse($(\"Roadmap Agent\").item.json.output).week3 }}</p><p><strong>Week 4:</strong> {{ JSON.parse($(\"Roadmap Agent\").item.json.output).week4 }}</p><p><em>Results have been saved to Google Sheets.</em></p>",
+        "options": {}
+      },
+      "id": "7dd2c99a-e444-412c-82b9-052b063bc9bf",
+      "name": "Email Results",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3120,
+        320
+      ],
+      "webhookId": "4605a799-ae14-4e9a-94ff-f4ec1a35c725",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "QFteyFMEcITuFFLl",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.text.length }}",
+              "rightValue": 100,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7e76b362-e729-4379-8226-a9d8b6914cbc",
+      "name": "Check PDF Valid",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        688,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ JSON.parse($json.output).confidence }}",
+              "rightValue": 70,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              },
+              "id": "06b222f8-4c08-40e6-a2c8-d6f0b01a2c01"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "31e0f414-381a-4a03-aa9b-7dcccfcdbf05",
+      "name": "Check Confidence",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1968,
+        416
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "693be6fb-e10f-4bc3-b26b-d2bfdb739cab",
+      "name": "Low Confidence - Human Review Required",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2256,
+        512
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "30f5e9f7-299a-4995-9f43-5c732d5c0340",
+      "name": "Invalid PDF - Manual Review Required",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        976,
+        704
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Upload Research Paper": {
+      "main": [
+        [
+          {
+            "node": "Extract PDF Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract PDF Text": {
+      "main": [
+        [
+          {
+            "node": "Check PDF Valid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classifier Agent": {
+      "main": [
+        [
+          {
+            "node": "Summary Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI GPT-5": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Classifier Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Summary Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Verifier Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Gap Finder Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Roadmap Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summary Agent": {
+      "main": [
+        [
+          {
+            "node": "Verifier Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verifier Agent": {
+      "main": [
+        [
+          {
+            "node": "Check Confidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gap Finder Agent": {
+      "main": [
+        [
+          {
+            "node": "Roadmap Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Roadmap Agent": {
+      "main": [
+        [
+          {
+            "node": "Store in Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store in Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Email Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check PDF Valid": {
+      "main": [
+        [
+          {
+            "node": "Classifier Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Invalid PDF - Manual Review Required",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Confidence": {
+      "main": [
+        [
+          {
+            "node": "Gap Finder Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Low Confidence - Human Review Required",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "0c1cea16-3deb-4d72-a4e0-20ea3ba80076",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4118058b5e1bb12e077926454122f63d5ccef4cc7cb9e1ebf66b7255e5de4557"
+  },
+  "nodeGroups": [],
+  "id": "RnXV4uD1JIR47mhw",
+  "tags": []
+}
